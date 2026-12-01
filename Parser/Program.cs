@@ -1,8 +1,11 @@
 ﻿using Common;
 using HtmlAgilityPack;
+using Newtonsoft.Json;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Timers;
 
 namespace Parser
@@ -37,7 +40,34 @@ namespace Parser
             Timer.Elapsed += TimerTick;
             Timer.Start();
 
+            StartServer();
+
             Console.Read();
+        }
+
+        public static void StartServer()
+        {
+            IPAddress ip = IPAddress.Parse("127.0.0.1");
+            IPEndPoint end = new IPEndPoint(ip, 5000);
+            Socket listner = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            listner.Bind(end);
+            listner.Listen(10);
+
+            while (true)
+            {
+                Socket handler = listner.Accept();
+                byte[] Bytes = new byte[10000];
+                int lenght = handler.Receive(Bytes);
+                string message = Encoding.UTF8.GetString(Bytes,0,lenght);
+                Command command = JsonConvert.DeserializeObject<Command>(message);
+
+                if(command.Message == "start")
+                {
+                    string response = JsonConvert.SerializeObject(News);
+                    Bytes = Encoding.UTF8.GetBytes(response);
+                    handler.Send(Bytes);
+                }
+            }
         }
 
         public static void TimerTick(object sender, ElapsedEventArgs e)
